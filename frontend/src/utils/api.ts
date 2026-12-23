@@ -6,12 +6,18 @@ import {
   ExcelMode,
 } from '../types/pdf';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 async function postFormForResult(
   endpoint: string,
   formData: FormData,
   target: ConvertTarget | 'compress'
 ): Promise<ConversionResult> {
-  const res = await fetch(endpoint, {
+  const res = await fetch(apiUrl(endpoint), {
     method: 'POST',
     body: formData,
   });
@@ -151,7 +157,7 @@ export async function removeTextRegionsFromPdf(
   form.append('file', new Blob([copy], { type: 'application/pdf' }), fileName);
   form.append('rects_json', JSON.stringify(rects));
 
-  const res = await fetch('/api/edit/remove-text', {
+  const res = await fetch(apiUrl('/api/edit/remove-text'), {
     method: 'POST',
     body: form,
   });
