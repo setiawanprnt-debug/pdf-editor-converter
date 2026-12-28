@@ -22,8 +22,11 @@ interface RawSpan {
   baselineY: number;
 }
 
-export async function extractTextBlocks(page: PDFPageProxy): Promise<DetectedTextBlock[]> {
-  const viewport = page.getViewport({ scale: 1 });
+export async function extractTextBlocks(
+  page: PDFPageProxy,
+  rotation?: number
+): Promise<DetectedTextBlock[]> {
+  const viewport = page.getViewport({ scale: 1, rotation });
   const textContent = await page.getTextContent();
 
   const spans: RawSpan[] = [];

@@ -5,6 +5,7 @@ interface DropzoneProps {
   title: string;
   subtitle: string;
   accentLabel?: string;
+  maxSizeLabel?: string;
   isLoading?: boolean;
   onFileSelected: (file: File) => void;
 }
@@ -13,6 +14,7 @@ export function Dropzone({
   title,
   subtitle,
   accentLabel = 'Choose PDF File',
+  maxSizeLabel = '1 MB',
   isLoading = false,
   onFileSelected,
 }: DropzoneProps) {
@@ -76,7 +78,7 @@ export function Dropzone({
             <FileUp className="h-4 w-4" />
             {isLoading ? 'Loading PDF...' : accentLabel}
           </button>
-          <span className="text-xs text-slate-400">or drag and drop a PDF file here (up to 100 MB)</span>
+          <span className="text-xs text-slate-400">or drag and drop a PDF file here (up to {maxSizeLabel})</span>
         </div>
 
         <div className="mt-8 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">

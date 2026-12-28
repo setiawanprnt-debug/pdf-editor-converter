@@ -22,10 +22,13 @@ app.add_middleware(
     expose_headers=["Content-Disposition", "X-Conversion-Summary", "X-Output-Filename"],
 )
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+MAX_EDIT_CONVERT_BYTES = 1 * 1024 * 1024  # 1 MB
+MAX_COMPRESS_BYTES = 2 * 1024 * 1024  # 2 MB
 
 
-async def _read_pdf_upload(file: UploadFile) -> tuple[bytes, str]:
+async def _read_pdf_upload(
+    file: UploadFile, max_bytes: int = MAX_EDIT_CONVERT_BYTES
+) -> tuple[bytes, str]:
     filename = file.filename or "document.pdf"
     if not filename.lower().endswith(".pdf") and file.content_type not in (
         "application/pdf",
@@ -38,8 +41,11 @@ async def _read_pdf_upload(file: UploadFile) -> tuple[bytes, str]:
     if not content:
         print(f"[upload 400] Empty file uploaded: {filename}")
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="PDF file exceeds the 100 MB limit.")
+    if len(content) > max_bytes:
+        limit_mb = max_bytes // (1024 * 1024)
+        raise HTTPException(
+            status_code=413, detail=f"PDF file exceeds the {limit_mb} MB limit."
+        )
     # PDF spec allows the %PDF- header anywhere in the first 1024 bytes
     if b"%PDF" not in content[:1024]:
         print(f"[upload 400] Missing %PDF header in first 1024 bytes: {filename} (head={content[:20]!r})")
@@ -127,7 +133,7 @@ async def api_compress_pdf(
     file: UploadFile = File(...),
     level: str = Form("medium"),
 ) -> Response:
-    pdf_bytes, stem = await _read_pdf_upload(file)
+    pdf_bytes, stem = await _read_pdf_upload(file, max_bytes=MAX_COMPRESS_BYTES)
     try:
         out_bytes, out_name, media_type, summary = compress_pdf(
             pdf_bytes, stem, level=level

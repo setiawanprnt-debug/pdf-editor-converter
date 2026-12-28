@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AppSection, PdfFileRecord } from './types/pdf';
+import { formatBytes } from './utils/format';
 import { loadPdfDocument } from './utils/pdfLoader';
 import { Sidebar } from './components/layout/Sidebar';
 import { AboutModal } from './components/layout/AboutModal';
@@ -7,6 +8,24 @@ import { Dropzone } from './components/layout/Dropzone';
 import { EditorWorkspace } from './components/editor/EditorWorkspace';
 import { ConverterPanel } from './components/converter/ConverterPanel';
 import { CompressPanel } from './components/compress/CompressPanel';
+
+const MAX_UPLOAD_BYTES: Record<AppSection, number> = {
+  edit: 1 * 1024 * 1024, // 1 MB
+  convert: 1 * 1024 * 1024, // 1 MB
+  compress: 2 * 1024 * 1024, // 2 MB
+};
+
+const MAX_UPLOAD_LABEL: Record<AppSection, string> = {
+  edit: '1 MB',
+  convert: '1 MB',
+  compress: '2 MB',
+};
+
+const SECTION_TITLE: Record<AppSection, string> = {
+  edit: 'PDF Editor',
+  convert: 'PDF Converter',
+  compress: 'Compress PDF',
+};
 
 const DROPZONE_COPY: Record<
   AppSection,
@@ -41,6 +60,14 @@ export function App() {
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleLoadFile = async (file: File) => {
+    const maxBytes = MAX_UPLOAD_BYTES[activeSection];
+    if (file.size > maxBytes) {
+      setFileError(
+        `File size (${formatBytes(file.size)}) exceeds the ${MAX_UPLOAD_LABEL[activeSection]} limit for ${SECTION_TITLE[activeSection]}.`
+      );
+      return;
+    }
+
     setIsLoadingFile(true);
     setFileError(null);
     try {
@@ -75,6 +102,18 @@ export function App() {
     if (file) handleLoadFile(file);
   };
 
+  const handleSelectSection = (section: AppSection) => {
+    if (pdfFile && pdfFile.size > MAX_UPLOAD_BYTES[section]) {
+      setFileError(
+        `Active file (${formatBytes(pdfFile.size)}) exceeds the ${MAX_UPLOAD_LABEL[section]} limit for ${SECTION_TITLE[section]}. Please upload a smaller PDF.`
+      );
+      setPdfFile(null);
+    } else {
+      setFileError(null);
+    }
+    setActiveSection(section);
+  };
+
   const copy = DROPZONE_COPY[activeSection];
 
   return (
@@ -89,7 +128,7 @@ export function App() {
 
       <Sidebar
         activeSection={activeSection}
-        onSelectSection={setActiveSection}
+        onSelectSection={handleSelectSection}
         onOpenAbout={() => setIsAboutOpen(true)}
       />
 
@@ -107,6 +146,7 @@ export function App() {
             title={copy.title}
             subtitle={copy.subtitle}
             accentLabel={copy.button}
+            maxSizeLabel={MAX_UPLOAD_LABEL[activeSection]}
             isLoading={isLoadingFile}
             onFileSelected={handleLoadFile}
           />
@@ -114,7 +154,6 @@ export function App() {
           <EditorWorkspace
             pdfFile={pdfFile}
             onReplacePdf={triggerReplaceFile}
-            onQuickSwitch={(sec) => setActiveSection(sec)}
           />
         ) : activeSection === 'compress' ? (
           <CompressPanel pdfFile={pdfFile} onReplacePdf={triggerReplaceFile} />

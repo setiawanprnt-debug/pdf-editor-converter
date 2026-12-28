@@ -16,6 +16,8 @@ import {
   PenTool,
   Plus,
   Redo2,
+  RotateCcw,
+  RotateCw,
   Square,
   Stamp,
   Trash2,
@@ -58,6 +60,8 @@ interface EditorToolbarProps {
   selectedAnnotation: AnnotationItem | null;
   watermark: WatermarkConfig;
   hasCropOnCurrentPage: boolean;
+  currentPageRotation: number;
+  hasAnyRotation: boolean;
   canUndo: boolean;
   canRedo: boolean;
   isExporting: boolean;
@@ -68,13 +72,16 @@ interface EditorToolbarProps {
   onUpdateWatermark: (patch: Partial<WatermarkConfig>) => void;
   onClearCurrentCrop: () => void;
   onApplyCropAllPages: () => void;
+  onRotateCurrentPage: (delta: number) => void;
+  onApplyRotationAllPages: () => void;
+  onResetCurrentRotation: () => void;
+  onResetAllRotations: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onZoomChange: (nextZoom: number) => void;
   onUploadNew: () => void;
   onInsertImageClick: () => void;
   onDownload: () => void;
-  onQuickSwitch: (section: 'compress' | 'convert') => void;
 }
 
 const COLOR_SWATCHES = ['#111827', '#0b66ff', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#ffffff'];
@@ -91,6 +98,8 @@ export function EditorToolbar({
   selectedAnnotation,
   watermark,
   hasCropOnCurrentPage,
+  currentPageRotation,
+  hasAnyRotation,
   canUndo,
   canRedo,
   isExporting,
@@ -101,13 +110,16 @@ export function EditorToolbar({
   onUpdateWatermark,
   onClearCurrentCrop,
   onApplyCropAllPages,
+  onRotateCurrentPage,
+  onApplyRotationAllPages,
+  onResetCurrentRotation,
+  onResetAllRotations,
   onUndo,
   onRedo,
   onZoomChange,
   onUploadNew,
   onInsertImageClick,
   onDownload,
-  onQuickSwitch,
 }: EditorToolbarProps) {
   const toolButton = (
     tool: EditorTool,
@@ -145,61 +157,29 @@ export function EditorToolbar({
   const showShapeBar = activeTool === 'shape';
   const showWatermarkBar = activeTool === 'watermark';
   const showCropBar = activeTool === 'crop';
+  const showRotateBar = activeTool === 'rotate';
   const showRedactBar = activeTool === 'redact';
 
   return (
     <header className="z-20 shrink-0 border-b border-sky-200 bg-white shadow-xs">
-      {/* Top Action Header — Soft Blue */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/80 bg-[#dbeafe] px-4 py-2.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-sky-200/80 max-w-[260px]">
-            <span className="truncate" title={fileName}>
-              {fileName}
-            </span>
-            <span className="shrink-0 text-slate-500">· {formatBytes(fileSize)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onUploadNew}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white/60 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-white hover:text-slate-900"
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-            Change PDF
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0c1b44] px-3.5 py-1.5 text-xs font-semibold text-white">
-            <PenLine className="h-3.5 w-3.5 text-sky-300" />
-            Edit &amp; Annotate
+      {/* Top Bar — Soft Blue */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/80 bg-[#dbeafe] px-6 py-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-base font-bold text-slate-900">PDF Editor</h1>
+          <span className="rounded-lg bg-white/80 px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-sky-200/80">
+            {fileName} · {pageCount} page{pageCount === 1 ? '' : 's'} ·{' '}
+            {formatBytes(fileSize)}
           </span>
-          <button
-            type="button"
-            onClick={() => onQuickSwitch('compress')}
-            className="hidden sm:inline-flex items-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-sky-200/80 transition hover:bg-white"
-          >
-            Compress
-          </button>
-          <button
-            type="button"
-            onClick={() => onQuickSwitch('convert')}
-            className="hidden sm:inline-flex items-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-sky-200/80 transition hover:bg-white"
-          >
-            Convert
-          </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={onDownload}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0b66ff] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0954d6] disabled:opacity-60"
-          >
-            <Download className="h-4 w-4" />
-            {isExporting ? 'Exporting...' : 'Download'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onUploadNew}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white/85 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-white"
+        >
+          <FolderOpen className="h-3.5 w-3.5" />
+          Upload Different PDF
+        </button>
       </div>
 
       {/* Main Editor Tools Ribbon */}
@@ -241,6 +221,7 @@ export function EditorToolbar({
           {toolButton('image', 'Image', ImageIcon, onInsertImageClick)}
           {toolButton('watermark', 'Watermark', Stamp)}
           {toolButton('crop', 'Crop', Crop)}
+          {toolButton('rotate', 'Rotate', RotateCw)}
         </div>
 
         {/* Right Controls: Undo / Redo / Zoom / Page */}
@@ -291,6 +272,18 @@ export function EditorToolbar({
           <span className="rounded-md bg-slate-100 px-2 py-1 font-medium tabular-nums">
             Page {currentPage + 1} / {pageCount}
           </span>
+
+          <div className="mx-1 h-5 w-px bg-slate-200" />
+
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={onDownload}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b66ff] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0954d6] disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {isExporting ? 'Exporting...' : 'Download'}
+          </button>
         </div>
       </div>
 
@@ -301,6 +294,7 @@ export function EditorToolbar({
         showShapeBar ||
         showWatermarkBar ||
         showCropBar ||
+        showRotateBar ||
         showRedactBar ||
         selectedAnnotation) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/90 px-4 py-1.5 text-xs">
@@ -658,6 +652,62 @@ export function EditorToolbar({
                       Reset Page Crop
                     </button>
                   </>
+                )}
+              </>
+            )}
+
+            {showRotateBar && (
+              <>
+                <span className="font-semibold text-slate-600">
+                  Page {currentPage + 1}: {currentPageRotation}°
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRotateCurrentPage(-90)}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Rotate Left (-90°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRotateCurrentPage(90)}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                  Rotate Right (+90°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRotateCurrentPage(180)}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Rotate 180°
+                </button>
+                <button
+                  type="button"
+                  onClick={onApplyRotationAllPages}
+                  className="rounded-md border border-blue-300 bg-blue-50 px-2.5 py-1 font-medium text-blue-700 hover:bg-blue-100"
+                >
+                  Apply to All Pages
+                </button>
+                {currentPageRotation !== 0 && (
+                  <button
+                    type="button"
+                    onClick={onResetCurrentRotation}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Reset Page
+                  </button>
+                )}
+                {hasAnyRotation && (
+                  <button
+                    type="button"
+                    onClick={onResetAllRotations}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Reset All
+                  </button>
                 )}
               </>
             )}

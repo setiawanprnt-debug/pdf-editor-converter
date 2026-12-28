@@ -19,6 +19,7 @@ interface PdfPageCanvasProps {
   pdfProxy: PDFDocumentProxy;
   pageIndex: number;
   zoom: number;
+  rotationDelta?: number;
   activeTool: EditorTool;
   toolOptions: ToolOptions;
   annotations: AnnotationItem[];
@@ -43,6 +44,7 @@ export function PdfPageCanvas({
   pdfProxy,
   pageIndex,
   zoom,
+  rotationDelta = 0,
   activeTool,
   toolOptions,
   annotations,
@@ -95,11 +97,12 @@ export function PdfPageCanvas({
       const page = await pdfProxy.getPage(pageIndex + 1);
       if (cancelled) return;
 
-      const baseViewport = page.getViewport({ scale: 1 });
+      const totalRotation = (page.rotate + rotationDelta) % 360;
+      const baseViewport = page.getViewport({ scale: 1, rotation: totalRotation });
       setBaseSize({ width: baseViewport.width, height: baseViewport.height });
 
       const dpr = window.devicePixelRatio || 1;
-      const viewport = page.getViewport({ scale: zoom * dpr });
+      const viewport = page.getViewport({ scale: zoom * dpr, rotation: totalRotation });
 
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -119,7 +122,7 @@ export function PdfPageCanvas({
       }
 
       if (!cancelled) {
-        const blocks = await extractTextBlocks(page);
+        const blocks = await extractTextBlocks(page, totalRotation);
         if (!cancelled) setTextBlocks(blocks);
       }
     })();
@@ -128,7 +131,7 @@ export function PdfPageCanvas({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfProxy, pageIndex, zoom]);
+  }, [pdfProxy, pageIndex, zoom, rotationDelta]);
 
   const getPdfPoint = (e: React.PointerEvent): { x: number; y: number } => {
     const rect = overlayRef.current?.getBoundingClientRect();

@@ -117,18 +117,30 @@ export async function exportEditedPdf(
 
   // Precompute scale=1 viewports for accurate coordinate conversion
   const viewports: PageViewport[] = [];
+  const totalRotations: number[] = [];
   for (let i = 0; i < pages.length; i++) {
     const jsPage = await pdfProxy.getPage(i + 1);
-    viewports.push(jsPage.getViewport({ scale: 1 }));
+    const rotationDelta = state.rotationsByPage?.[i] ?? 0;
+    const totalRotation = ((jsPage.rotate + rotationDelta) % 360 + 360) % 360;
+    totalRotations.push(totalRotation);
+    viewports.push(jsPage.getViewport({ scale: 1, rotation: totalRotation }));
   }
 
   for (const item of state.annotations) {
     const page = pages[item.pageIndex];
     const viewport = viewports[item.pageIndex];
+    const totalRotation = totalRotations[item.pageIndex] ?? 0;
     if (!page || !viewport) continue;
 
     if (item.kind === 'text' || item.kind === 'editText') {
-      await drawTextAnnotation(page, viewport, item, getFont, options?.skipOriginalMask);
+      await drawTextAnnotation(
+        page,
+        viewport,
+        item,
+        getFont,
+        options?.skipOriginalMask,
+        totalRotation
+      );
     } else if (item.kind === 'draw' || item.kind === 'highlight') {
       const color = toPdfColor(item.color);
       for (let i = 0; i < item.points.length - 1; i++) {
@@ -216,7 +228,7 @@ export async function exportEditedPdf(
     }
   }
 
-  // Apply crops last
+  // Apply crops
   for (const [pageIdxStr, crop] of Object.entries(state.cropsByPage)) {
     const idx = Number(pageIdxStr);
     const page = pages[idx];
@@ -228,6 +240,15 @@ export async function exportEditedPdf(
     }
   }
 
+  // Apply page rotations
+  for (const [pageIdxStr, delta] of Object.entries(state.rotationsByPage ?? {})) {
+    const idx = Number(pageIdxStr);
+    const page = pages[idx];
+    if (!page || !delta) continue;
+    const nextAngle = ((page.getRotation().angle + delta) % 360 + 360) % 360;
+    page.setRotation(degrees(nextAngle));
+  }
+
   return await pdfDoc.save();
 }
 
@@ -236,7 +257,8 @@ async function drawTextAnnotation(
   viewport: PageViewport,
   item: TextAnnotation,
   getFont: (f: PdfFontFamily, b: boolean, i: boolean) => Promise<PDFFont>,
-  skipOriginalMask = false
+  skipOriginalMask = false,
+  totalRotation = 0
 ) {
   if (
     !skipOriginalMask &&
@@ -275,20 +297,37 @@ async function drawTextAnnotation(
 
   const font = await getFont(item.fontFamily, item.bold, item.italic);
   const color = toPdfColor(item.color);
-  const lines = wrapTextLines(item.text, font, item.fontSize, rect.width);
+  const lines = wrapTextLines(item.text, font, item.fontSize, item.width);
   const lineHeight = item.fontSize * 1.15;
-  const topY = rect.y + rect.height;
 
-  lines.forEach((line, idx) => {
-    const baselineY = topY - item.fontSize * 0.88 - idx * lineHeight;
-    page.drawText(line, {
-      x: rect.x,
-      y: baselineY,
-      size: item.fontSize,
-      font,
-      color,
+  if (totalRotation === 0) {
+    const topY = rect.y + rect.height;
+    lines.forEach((line, idx) => {
+      const baselineY = topY - item.fontSize * 0.88 - idx * lineHeight;
+      page.drawText(line, {
+        x: rect.x,
+        y: baselineY,
+        size: item.fontSize,
+        font,
+        color,
+      });
     });
-  });
+  } else {
+    lines.forEach((line, idx) => {
+      const [bx, by] = viewport.convertToPdfPoint(
+        item.x,
+        item.y + item.fontSize * 0.88 + idx * lineHeight
+      );
+      page.drawText(line, {
+        x: bx,
+        y: by,
+        size: item.fontSize,
+        font,
+        color,
+        rotate: degrees(totalRotation),
+      });
+    });
+  }
 }
 
 function drawShapeAnnotation(

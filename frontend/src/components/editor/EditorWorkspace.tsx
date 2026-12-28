@@ -19,7 +19,6 @@ import { PdfPageCanvas } from './PdfPageCanvas';
 interface EditorWorkspaceProps {
   pdfFile: PdfFileRecord;
   onReplacePdf: () => void;
-  onQuickSwitch: (section: 'compress' | 'convert') => void;
 }
 
 const INITIAL_WATERMARK: WatermarkConfig = {
@@ -37,6 +36,7 @@ const INITIAL_STATE: EditorDocumentState = {
   annotations: [],
   watermark: INITIAL_WATERMARK,
   cropsByPage: {},
+  rotationsByPage: {},
 };
 
 const INITIAL_OPTIONS: ToolOptions = {
@@ -58,7 +58,6 @@ const INITIAL_OPTIONS: ToolOptions = {
 export function EditorWorkspace({
   pdfFile,
   onReplacePdf,
-  onQuickSwitch,
 }: EditorWorkspaceProps) {
   const [pdfProxy, setPdfProxy] = useState<PDFDocumentProxy | null>(null);
   const [cleanPdf, setCleanPdf] = useState<{
@@ -432,6 +431,8 @@ export function EditorWorkspace({
         selectedAnnotation={selectedAnnotation}
         watermark={history.present.watermark}
         hasCropOnCurrentPage={Boolean(history.present.cropsByPage[currentPage])}
+        currentPageRotation={history.present.rotationsByPage[currentPage] ?? 0}
+        hasAnyRotation={Object.values(history.present.rotationsByPage).some((deg) => deg !== 0)}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
         isExporting={isExporting}
@@ -468,6 +469,38 @@ export function EditorWorkspace({
             return { ...prev, cropsByPage: all };
           })
         }
+        onRotateCurrentPage={(delta) =>
+          commitState((prev) => {
+            const cur = prev.rotationsByPage[currentPage] ?? 0;
+            const nextDeg = ((cur + delta) % 360 + 360) % 360;
+            const next = { ...prev.rotationsByPage };
+            if (nextDeg === 0) delete next[currentPage];
+            else next[currentPage] = nextDeg;
+            return { ...prev, rotationsByPage: next };
+          })
+        }
+        onApplyRotationAllPages={() =>
+          commitState((prev) => {
+            const deg = prev.rotationsByPage[currentPage] ?? 0;
+            const all: Record<number, number> = {};
+            if (deg !== 0) {
+              for (let i = 0; i < pdfFile.pageCount; i++) {
+                all[i] = deg;
+              }
+            }
+            return { ...prev, rotationsByPage: all };
+          })
+        }
+        onResetCurrentRotation={() =>
+          commitState((prev) => {
+            const next = { ...prev.rotationsByPage };
+            delete next[currentPage];
+            return { ...prev, rotationsByPage: next };
+          })
+        }
+        onResetAllRotations={() =>
+          commitState((prev) => ({ ...prev, rotationsByPage: {} }))
+        }
         onUndo={handleUndo}
         onRedo={handleRedo}
         onZoomChange={setZoom}
@@ -477,7 +510,6 @@ export function EditorWorkspace({
           imageInputRef.current?.click();
         }}
         onDownload={handleDownload}
-        onQuickSwitch={onQuickSwitch}
       />
 
       {/* Scrollable PDF Canvas Workspace */}
@@ -525,6 +557,7 @@ export function EditorWorkspace({
                 pdfProxy={cleanPdf ? cleanPdf.proxy : pdfProxy}
                 pageIndex={idx}
                 zoom={zoom}
+                rotationDelta={history.present.rotationsByPage[idx] ?? 0}
                 activeTool={activeTool}
                 toolOptions={toolOptions}
                 annotations={history.present.annotations.filter((a) => a.pageIndex === idx)}

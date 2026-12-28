@@ -11,7 +11,8 @@ export type EditorTool =
   | 'redact'
   | 'image'
   | 'watermark'
-  | 'crop';
+  | 'crop'
+  | 'rotate';
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'arrow';
 
@@ -112,6 +113,7 @@ export interface EditorDocumentState {
   annotations: AnnotationItem[];
   watermark: WatermarkConfig;
   cropsByPage: Record<number, CropRect>;
+  rotationsByPage: Record<number, number>;
 }
 
 export interface DetectedTextBlock {
