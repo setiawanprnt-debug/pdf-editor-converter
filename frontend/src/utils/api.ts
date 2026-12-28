@@ -6,10 +6,17 @@ import {
   ExcelMode,
 } from '../types/pdf';
 
+<<<<<<< HEAD
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
+=======
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+>>>>>>> 2eaccd423cb1b96031e85eb85602017fbefa7a23
 }
 
 async function postFormForResult(
