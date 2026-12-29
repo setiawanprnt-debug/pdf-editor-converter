@@ -34,7 +34,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
         <div className="flex items-start justify-between border-b border-sky-200 bg-sky-50 px-6 py-4">
           <div className="flex items-center gap-3.5">
             <img
-              src="/app-icon.png"
+              src="/pdf-solution-logo-P-transparent.png"
               alt="PDF Editor & Converter"
               className="h-14 w-14 rounded-xl bg-white p-1 shadow-sm ring-1 ring-sky-200 object-contain"
             />

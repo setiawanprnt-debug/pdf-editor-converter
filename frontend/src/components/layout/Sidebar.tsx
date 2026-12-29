@@ -32,8 +32,8 @@ export function Sidebar({
         className="mb-6 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-sm ring-1 ring-white/25 transition hover:scale-105 hover:ring-sky-300"
       >
         <img
-          src="/app-icon.png"
-          alt="PDF Editor & Converter"
+          src="/pdf-solution-logo-P-transparent.png"
+          alt="PDF Solution"
           className="h-full w-full object-contain"
         />
       </button>
