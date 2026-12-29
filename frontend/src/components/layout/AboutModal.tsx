@@ -35,7 +35,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
           <div className="flex items-center gap-3.5">
             <img
               src="/pdf-solution-logo-P-transparent.png"
-              alt="PDF Editor & Converter"
+              alt="PDF Solution"
               className="h-14 w-14 rounded-xl bg-white p-1 shadow-sm ring-1 ring-sky-200 object-contain"
             />
             <div>
@@ -43,7 +43,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 id="about-app-title"
                 className="text-lg font-bold text-slate-900"
               >
-                PDF Editor &amp; Converter
+                PDF Solution
               </h2>
               <p className="text-xs font-medium text-sky-700">
                 Edit, Compress &amp; Convert PDF Files
